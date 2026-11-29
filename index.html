@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeLog Recorder</title>
+<style>
+  :root {
+    --bg-main: #f4f6f9;
+    --bg-panel: #ffffff;
+    --primary: #2c5282;
+    --primary-hover: #1a365d;
+    --accent: #3182ce;
+    --border: #cbd5e0;
+    --text-main: #2d3748;
+    --text-muted: #718096;
+    --event-bg: #ebf8ff;
+    --event-border: #3182ce;
+    --danger: #e53e3e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ヘッダー */
+  header {
+    background-color: var(--primary);
+    color: #fff;
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 10;
+  }
+
+  .header-title {
+    font-size: 1.1rem;
+    font-weight: bold;
+  }
+
+  .date-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .date-nav button, .auth-area button {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background 0.2s;
+  }
+
+  .date-nav button:hover, .auth-area button:hover {
+    background-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .date-nav input[type="date"] {
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: none;
+    font-size: 0.95rem;
+    color: var(--text-main);
+  }
+
+  .auth-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* メインレイアウト */
+  .main-container {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* 左側：バーティカルカレンダー */
+  .calendar-pane {
+    flex: 1.2;
+    background-color: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    position: relative;
+  }
+
+  .timeline-wrapper {
+    position: relative;
+    height: 1440px; /* 1時間 = 60px (1分 = 1px) */
+    margin: 10px 10px 20px 55px;
+    border-left: 1px solid var(--border);
+  }
+
+  .hour-slot {
+    height: 60px;
+    border-top: 1px solid #e2e8f0;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .hour-slot:hover {
+    background-color: #f7fafc;
+  }
+
+  .hour-label {
+    position: absolute;
+    left: -50px;
+    top: -8px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    width: 42px;
+    text-align: right;
+  }
+
+  .half-hour-line {
+    position: absolute;
+    top: 30px;
+    left: 0;
+    right: 0;
+    border-top: 1px dashed #edf2f7;
+    pointer-events: none;
+  }
+
+  /* 現在時刻ライン */
+  .current-time-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background-color: var(--danger);
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .current-time-line::before {
+    content: '';
+    position: absolute;
+    left: -5px;
+    top: -4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--danger);
+  }
+
+  /* 予定ブロック */
+  .event-block {
+    position: absolute;
+    left: 4px;
+    right: 8px;
+    background-color: var(--event-bg);
+    border-left: 4px solid var(--event-border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    z-index: 2;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  .event-block:hover {
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+    z-index: 3;
+  }
+
+  .event-time {
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: var(--primary);
+  }
+
+  .event-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 右側：入力フォーム */
+  .form-pane {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    background-color: var(--bg-main);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card {
+    background-color: var(--bg-panel);
+    padding: 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+
+  .card h2 {
+    font-size: 1rem;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #edf2f7;
+    color: var(--primary);
+  }
+
+  .form-group {
+    margin-bottom: 12px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-main);
+  }
+
+  .time-inputs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input[type="text"], input[type="time"], textarea, select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.95rem;
+    font-family: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 90px;
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+    flex: 1;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover {
+    opacity: 0.9;
+  }
+
+  .btn-primary {
+    background-color: var(--primary);
+    color: #fff;
+  }
+
+  .btn-secondary {
+    background-color: #e2e8f0;
+    color: var(--text-main);
+  }
+
+  .btn-danger {
+    background-color: var(--danger);
+    color: #fff;
+    flex: 0.5;
+  }
+
+  .status-msg {
+    font-size: 0.85rem;
+    padding: 8px 12px;
+    border-radius: 4px;
+    display: none;
+  }
+
+  .status-msg.info {
+    display: block;
+    background-color: #ebf8ff;
+    color: #2b6cb0;
+    border: 1px solid #bee3f8;
+  }
+
+  .status-msg.error {
+    display: block;
+    background-color: #fff5f5;
+    color: #c53030;
+    border: 1px solid #feb2b2;
+  }
+
+  /* 設定モーダル */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-overlay.active {
+    display: flex;
+  }
+
+  .modal-content {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 450px;
+  }
+
+  /* スマホ向けレスポンシブ調整 */
+  @media (max-width: 768px) {
+    .main-container {
+      flex-direction: column;
+    }
+    .calendar-pane {
+      flex: none;
+      height: 48vh;
+      border-right: none;
+      border-bottom: 2px solid var(--border);
+    }
+    .form-pane {
+      flex: 1;
+      padding: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">LifeLog Recorder</div>
+  <div class="date-nav">
+    <button id="btnPrevDay" title="前日">◀ 前日</button>
+    <input type="date" id="datePicker">
+    <button id="btnToday">今日</button>
+    <button id="btnNextDay" title="翌日">翌日 ▶</button>
+  </div>
+  <div class="auth-area">
+    <button id="btnAuth">Google連携</button>
+    <button id="btnSettings">⚙ 設定</button>
+  </div>
+</header>
+
+<div class="main-container">
+  <!-- 左側：バーティカルカレンダー -->
+  <div class="calendar-pane" id="calendarPane">
+    <div class="timeline-wrapper" id="timelineWrapper">
+      <!-- JavaScriptで0:00〜23:00の枠と予定を描画 -->
+    </div>
+  </div>
+
+  <!-- 右側：入力欄 -->
+  <div class="form-pane">
+    <div id="statusMsg" class="status-msg"></div>
+
+    <div class="card">
+      <h2 id="formModeTitle">新規記録の追加</h2>
+      <input type="hidden" id="editEventId">
+
+      <div class="form-group">
+        <label>時間帯（開始 〜 終了）</label>
+        <div class="time-inputs">
+          <input type="time" id="startTime" step="300">
+          <span>〜</span>
+          <input type="time" id="endTime" step="300">
+          <button type="button" class="btn btn-secondary" id="btnNowTime" style="padding: 8px; flex: none; font-size: 0.8rem;">現在時刻</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="eventTitle">やったこと（タイトル）</label>
+        <input type="text" id="eventTitle" placeholder="例：資料作成、農園作業、買い物など">
+      </div>
+
+      <div class="form-group">
+        <label for="eventDesc">詳細・メモ</label>
+        <textarea id="eventDesc" placeholder="具体的な内容や気づきを記録..."></textarea>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" class="btn btn-primary" id="btnSave">Googleカレンダーに記録</button>
+        <button type="button" class="btn btn-secondary" id="btnClear">クリア</button>
+        <button type="button" class="btn btn-danger" id="btnDelete" style="display: none;">削除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定モーダル -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-content">
+    <h2 style="margin-bottom: 12px; font-size: 1.1rem;">LifeLog Recorder 設定</h2>
+    <div class="form-group">
+      <label for="clientIdInput">OAuth クライアント ID（必須）</label>
+      <input type="text" id="clientIdInput" placeholder="xxxx.apps.googleusercontent.com">
+    </div>
+    <div class="form-group">
+      <label for="calendarIdInput">記録先カレンダーID（空欄時はメインカレンダー）</label>
+      <input type="text" id="calendarIdInput" placeholder="primary または xxxx@group.calendar.google.com">
+      <small style="color: var(--text-muted); font-size: 0.75rem;">※空欄または primary の場合は既存のメインカレンダーに記録されます。</small>
+    </div>
+    <div class="btn-group">
+      <button type="button" class="btn btn-primary" id="btnSaveSettings">保存して閉じる</button>
+      <button type="button" class="btn btn-secondary" id="btnCloseSettings">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  // 状態管理
+  let tokenClient;
+  let accessToken = null;
+  let currentDate = new Date();
+  let eventsCache = [];
+
+  // 設定の読み込み
+  const STORAGE_KEY_CLIENT_ID = 'lifelog_recorder_client_id';
+  const STORAGE_KEY_CALENDAR_ID = 'lifelog_recorder_calendar_id';
+
+  function getClientId() {
+    return localStorage.getItem(STORAGE_KEY_CLIENT_ID) || '';
+  }
+  function getCalendarId() {
+    return localStorage.getItem(STORAGE_KEY_CALENDAR_ID) || 'primary';
+  }
+
+  // 初期化
+  document.addEventListener('DOMContentLoaded', () => {
+    initTimelineGrid();
+    setDatePickerValue(currentDate);
+    setDefaultTimes();
+    setupEventListeners();
+
+    // 7:00付近へ初期スクロール
+    document.getElementById('calendarPane').scrollTop = 420;
+
+    if (!getClientId()) {
+      showStatus('右上の「⚙ 設定」からGoogleのクライアントIDを設定してください。', 'info');
+    }
+  });
+
+  // タイムラインの背景グリッド生成（0:00〜23:00）
+  function initTimelineGrid() {
+    const wrapper = document.getElementById('timelineWrapper');
+    wrapper.innerHTML = '';
+    for (let h = 0; h < 24; h++) {
+      const slot = document.createElement('div');
+      slot.className = 'hour-slot';
+      slot.dataset.hour = h;
+
+      const label = document.createElement('div');
+      label.className = 'hour-label';
+      label.textContent = `${String(h).padStart(2, '0')}:00`;
+
+      const halfLine = document.createElement('div');
+      halfLine.className = 'half-hour-line';
+
+      slot.appendChild(label);
+      slot.appendChild(halfLine);
+
+      // 空き時間クリックで入力フォームに時間をセット
+      slot.addEventListener('click', (e) => {
+        if (e.target.closest('.event-block')) return;
+        const rect = slot.getBoundingClientRect();
+        const clickY = e.clientY - rect.top;
+        const startMin = clickY >= 30 ? 30 : 0;
+        const startStr = `${String(h).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
+        
+        // 終了時間は1時間後を自動セット
+        let endH = h + 1;
+        let endMin = startMin;
+        if (endH >= 24) { endH = 23; endMin = 59; }
+        const endStr = `${String(endH).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+
+        clearForm();
+        document.getElementById('startTime').value = startStr;
+        document.getElementById('endTime').value = endStr;
+        document.getElementById('eventTitle').focus();
+      });
+
+      wrapper.appendChild(slot);
+    }
+  }
+
+  // イベントリスナー設定
+  function setupEventListeners() {
+    // 日付移動
+    document.getElementById('btnPrevDay').addEventListener('click', () => changeDate(-1));
+    document.getElementById('btnNextDay').addEventListener('click', () => changeDate(1));
+    document.getElementById('btnToday').addEventListener('click', () => {
+      currentDate = new Date();
+      onDateChanged();
+    });
+    document.getElementById('datePicker').addEventListener('change', (e) => {
+      if (e.target.value) {
+        const [y, m, d] = e.target.value.split('-').map(Number);
+        currentDate = new Date(y, m - 1, d);
+        onDateChanged();
+      }
+    });
+
+    // Google認証
+    document.getElementById('btnAuth').addEventListener('click', handleAuthClick);
+
+    // 設定モーダル
+    document.getElementById('btnSettings').addEventListener('click', () => {
+      document.getElementById('clientIdInput').value = getClientId();
+      document.getElementById('calendarIdInput').value = localStorage.getItem(STORAGE_KEY_CALENDAR_ID) || '';
+      document.getElementById('settingsModal').classList.add('active');
+    });
+    document.getElementById('btnCloseSettings').addEventListener('click', () => {
+      document.getElementById('settingsModal').classList.remove('active');
+    });
+    document.getElementById('btnSaveSettings').addEventListener('click', () => {
+      const cid = document.getElementById('clientIdInput').value.trim();
+      const calId = document.getElementById('calendarIdInput').value.trim();
+      localStorage.setItem(STORAGE_KEY_CLIENT_ID, cid);
+      localStorage.setItem(STORAGE_KEY_CALENDAR_ID, calId);
+      document.getElementById('settingsModal').classList.remove('active');
+      showStatus('設定を保存しました。「Google連携」ボタンを押してログインしてください。', 'info');
+    });
+
+    // フォーム操作
+    document.getElementById('btnNowTime').addEventListener('click', setDefaultTimes);
+    document.getElementById('btnSave').addEventListener('click', saveEvent);
+    document.getElementById('btnClear').addEventListener('click', clearForm);
+    document.getElementById('btnDelete').addEventListener('click', deleteEvent);
+  }
+
+  // Google OAuth 認証処理
+  function handleAuthClick() {
+    const clientId = getClientId();
+    if (!clientId) {
+      showStatus('先に「⚙ 設定」からクライアントIDを入力してください。', 'error');
+      return;
+    }
+
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/calendar.events',
+      callback: (tokenResponse) => {
+        if (tokenResponse && tokenResponse.access_token) {
+          accessToken = tokenResponse.access_token;
+          document.getElementById('btnAuth').textContent = '連携中 ✓';
+          showStatus('Googleカレンダーと連携しました。', 'info');
+          fetchEvents();
+        }
+      },
+    });
+    tokenClient.requestAccessToken({ prompt: '' });
+  }
+
+  // 日付変更処理
+  function changeDate(delta) {
+    currentDate.setDate(currentDate.getDate() + delta);
+    onDateChanged();
+  }
+
+  function onDateChanged() {
+    setDatePickerValue(currentDate);
+    clearForm();
+    if (accessToken) {
+      fetchEvents();
+    } else {
+      renderEvents([]);
+    }
+  }
+
+  function setDatePickerValue(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    document.getElementById('datePicker').value = `${y}-${m}-${d}`;
+  }
+
+  // デフォルト時刻（現在時刻の1時間前〜現在時刻）をセット
+  function setDefaultTimes() {
+    const now = new Date();
+    const endH = String(now.getHours()).padStart(2, '0');
+    const endM = String(Math.floor(now.getMinutes() / 5) * 5).padStart(2, '0');
+    
+    const startObj = new Date(now.getTime() - 60 * 60 * 1000);
+    const startH = String(startObj.getHours()).padStart(2, '0');
+    const startM = String(Math.floor(startObj.getMinutes() / 5) * 5).padStart(2, '0');
+
+    document.getElementById('startTime').value = `${startH}:${startM}`;
+    document.getElementById('endTime').value = `${endH}:${endM}`;
+  }
+
+  // Googleカレンダーから予定取得
+  async function fetchEvents() {
+    if (!accessToken) return;
+
+    const startOfDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), 0, 0, 0);
+    const endOfDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), 23, 59, 59);
+
+    const calendarId = encodeURIComponent(getCalendarId());
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?timeMin=${startOfDay.toISOString()}&timeMax=${endOfDay.toISOString()}&singleEvents=true&orderBy=startTime`;
+
+    try {
+      const res = await fetch(url, {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (!res.ok) throw new Error('予定の取得に失敗しました');
+      const data = await res.json();
+      eventsCache = data.items || [];
+      renderEvents(eventsCache);
+    } catch (err) {
+      showStatus(err.message, 'error');
+    }
+  }
+
+  // カレンダー上に予定ブロックを描画
+  function renderEvents(events) {
+    document.querySelectorAll('.event-block, .current-time-line').forEach(el => el.remove());
+
+    const wrapper = document.getElementById('timelineWrapper');
+
+    // 当日表示の場合は現在時刻ラインを描画
+    const today = new Date();
+    if (currentDate.toDateString() === today.toDateString()) {
+      const nowMinutes = today.getHours() * 60 + today.getMinutes();
+      const line = document.createElement('div');
+      line.className = 'current-time-line';
+      line.style.top = `${nowMinutes}px`;
+      wrapper.appendChild(line);
+    }
+
+    events.forEach(ev => {
+      if (!ev.start.dateTime || !ev.end.dateTime) return;
+
+      const start = new Date(ev.start.dateTime);
+      const end = new Date(ev.end.dateTime);
+
+      const dayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), 0, 0, 0);
+      let startMin = Math.max(0, (start - dayStart) / 60000);
+      let endMin = Math.min(1440, (end - dayStart) / 60000);
+      let duration = Math.max(20, endMin - startMin);
+
+      const block = document.createElement('div');
+      block.className = 'event-block';
+      block.style.top = `${startMin}px`;
+      block.style.height = `${duration}px`;
+
+      const startStr = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
+      const endStr = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
+
+      block.innerHTML = `
+        <div class="event-time">${startStr} - ${endStr}</div>
+        <div class="event-title">${escapeHtml(ev.summary || '(タイトルなし)')}</div>
+      `;
+
+      block.addEventListener('click', (e) => {
+        e.stopPropagation();
+        loadEventToForm(ev, startStr, endStr);
+      });
+
+      wrapper.appendChild(block);
+    });
+  }
+
+  // フォームに既存予定を読み込み
+  function loadEventToForm(ev, startStr, endStr) {
+    document.getElementById('formModeTitle').textContent = '記録の編集';
+    document.getElementById('editEventId').value = ev.id;
+    document.getElementById('startTime').value = startStr;
+    document.getElementById('endTime').value = endStr;
+    document.getElementById('eventTitle').value = ev.summary || '';
+    document.getElementById('eventDesc').value = ev.description || '';
+    document.getElementById('btnSave').textContent = '更新する';
+    document.getElementById('btnDelete').style.display = 'block';
+  }
+
+  // フォームリセット
+  function clearForm() {
+    document.getElementById('formModeTitle').textContent = '新規記録の追加';
+    document.getElementById('editEventId').value = '';
+    document.getElementById('eventTitle').value = '';
+    document.getElementById('eventDesc').value = '';
+    document.getElementById('btnSave').textContent = 'Googleカレンダーに記録';
+    document.getElementById('btnDelete').style.display = 'none';
+    setDefaultTimes();
+  }
+
+  // 新規保存・更新処理
+  async function saveEvent() {
+    if (!accessToken) {
+      showStatus('先に「Google連携」ボタンからログインしてください。', 'error');
+      return;
+    }
+
+    const title = document.getElementById('eventTitle').value.trim();
+    const desc = document.getElementById('eventDesc').value.trim();
+    const startTime = document.getElementById('startTime').value;
+    const endTime = document.getElementById('endTime').value;
+    const eventId = document.getElementById('editEventId').value;
+
+    if (!title) {
+      showStatus('「やったこと（タイトル）」を入力してください。', 'error');
+      return;
+    }
+    if (!startTime || !endTime || startTime >= endTime) {
+      showStatus('開始時刻と終了時刻を正しく指定してください。', 'error');
+      return;
+    }
+
+    const [sh, sm] = startTime.split(':').map(Number);
+    const [eh, em] = endTime.split(':').map(Number);
+
+    const startDateTime = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), sh, sm, 0);
+    const endDateTime = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), eh, em, 0);
+
+    const eventBody = {
+      summary: title,
+      description: desc,
+      start: { dateTime: startDateTime.toISOString() },
+      end: { dateTime: endDateTime.toISOString() }
+    };
+
+    const calendarId = encodeURIComponent(getCalendarId());
+    const url = eventId
+      ? `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${eventId}`
+      : `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events`;
+    const method = eventId ? 'PUT' : 'POST';
+
+    try {
+      const res = await fetch(url, {
+        method: method,
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(eventBody)
+      });
+      if (!res.ok) throw new Error('保存に失敗しました');
+
+      showStatus(eventId ? '記録を更新しました。' : 'Googleカレンダーに記録しました。', 'info');
+      clearForm();
+      fetchEvents();
+    } catch (err) {
+      showStatus(err.message, 'error');
+    }
+  }
+
+  // 削除処理
+  async function deleteEvent() {
+    const eventId = document.getElementById('editEventId').value;
+    if (!eventId || !accessToken) return;
+    if (!confirm('この記録を削除しますか？')) return;
+
+    const calendarId = encodeURIComponent(getCalendarId());
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${eventId}`;
+
+    try {
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (!res.ok) throw new Error('削除に失敗しました');
+
+      showStatus('記録を削除しました。', 'info');
+      clearForm();
+      fetchEvents();
+    } catch (err) {
+      showStatus(err.message, 'error');
+    }
+  }
+
+  // メッセージ表示
+  function showStatus(msg, type) {
+    const el = document.getElementById('statusMsg');
+    el.textContent = msg;
+    el.className = `status-msg ${type}`;
+    setTimeout(() => {
+      el.className = 'status-msg';
+    }, 5000);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+</script>
+</body>
+</html>
