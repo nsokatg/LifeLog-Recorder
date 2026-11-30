@@ -20,6 +20,7 @@
     --event-bg: #eef6ff;
     --event-border: #3b82f6;
     --danger: #c53030;
+    --hour-height: 90px; /* 1時間 = 90px（30分 = 45px） */
   }
 
   * {
@@ -150,13 +151,13 @@
 
   .timeline-wrapper {
     position: relative;
-    height: 1440px; /* 1時間 = 60px */
+    height: calc(var(--hour-height) * 24); /* 90px * 24 = 2160px */
     margin: 8px 6px 16px 56px;
     border-left: 1px solid var(--border);
   }
 
   .hour-slot {
-    height: 60px;
+    height: var(--hour-height);
     border-top: 1px solid var(--border-soft);
     position: relative;
     cursor: pointer;
@@ -181,7 +182,7 @@
 
   .half-hour-line {
     position: absolute;
-    top: 30px;
+    top: calc(var(--hour-height) / 2); /* 45px */
     left: 0;
     right: 0;
     border-top: 1px dashed #edf2f7;
@@ -210,7 +211,7 @@
     background-color: var(--danger);
   }
 
-  /* 予定ブロック */
+  /* 予定ブロック（30分枠＝45pxでも2段表示で切れない設計） */
   .event-block {
     position: absolute;
     left: 4px;
@@ -218,13 +219,18 @@
     background-color: var(--event-bg);
     border-left: 3px solid var(--event-border);
     border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 0.85rem;
+    padding: 3px 8px;
+    font-size: 0.82rem;
+    line-height: 1.2;
     overflow: hidden;
     cursor: pointer;
     touch-action: manipulation;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     transition: box-shadow 0.15s;
   }
 
@@ -234,13 +240,17 @@
   }
 
   .event-time {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--primary);
+    line-height: 1.15;
+    white-space: nowrap;
   }
 
   .event-title {
+    font-size: 0.8rem;
     font-weight: 600;
+    line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -293,7 +303,6 @@
     flex-wrap: wrap;
   }
 
-  /* iOSで入力時に自動ズームしないよう16px以上を確保 */
   input[type="text"], input[type="time"], textarea, select {
     width: 100%;
     padding: 9px 10px;
@@ -573,6 +582,10 @@
 <!-- Google Identity Services -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
+  const PX_PER_HOUR = 90;
+  const PX_PER_MIN = PX_PER_HOUR / 60;
+  const HALF_HOUR_PX = PX_PER_HOUR / 2;
+
   let tokenClient;
   let accessToken = null;
   let currentDate = new Date();
@@ -594,7 +607,8 @@
     setDefaultTimes();
     setupEventListeners();
 
-    document.getElementById('calendarPane').scrollTop = 420;
+    // 7:00 付近まで初期スクロール
+    document.getElementById('calendarPane').scrollTop = 7 * PX_PER_HOUR;
 
     if (!getClientId()) {
       showStatus('右上の「⚙ 設定」からGoogleのクライアントIDを設定してください。', 'info');
@@ -623,7 +637,7 @@
         if (e.target.closest('.event-block')) return;
         const rect = slot.getBoundingClientRect();
         const clickY = e.clientY - rect.top;
-        const startMin = clickY >= 30 ? 30 : 0;
+        const startMin = clickY >= HALF_HOUR_PX ? 30 : 0;
         const startStr = `${String(h).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
 
         let endH = h + 1;
@@ -775,7 +789,7 @@
       const nowMinutes = today.getHours() * 60 + today.getMinutes();
       const line = document.createElement('div');
       line.className = 'current-time-line';
-      line.style.top = `${nowMinutes}px`;
+      line.style.top = `${nowMinutes * PX_PER_MIN}px`;
       wrapper.appendChild(line);
     }
 
@@ -788,12 +802,12 @@
       const dayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), 0, 0, 0);
       let startMin = Math.max(0, (start - dayStart) / 60000);
       let endMin = Math.min(1440, (end - dayStart) / 60000);
-      let duration = Math.max(20, endMin - startMin);
+      let durationMin = Math.max(20, endMin - startMin);
 
       const block = document.createElement('div');
       block.className = 'event-block';
-      block.style.top = `${startMin}px`;
-      block.style.height = `${duration}px`;
+      block.style.top = `${startMin * PX_PER_MIN}px`;
+      block.style.height = `${durationMin * PX_PER_MIN}px`;
 
       const startStr = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
       const endStr = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
