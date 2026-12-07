@@ -708,8 +708,8 @@
       showStatus('設定を保存しました。「Google連携」ボタンを押してログインしてください。', 'info');
     });
 
-    document.getElementById('btnNowStart').addEventListener('click', () => setNowToInput('startTime'));
-    document.getElementById('btnNowEnd').addEventListener('click', () => setNowToInput('endTime'));
+    document.getElementById('btnNowStart').addEventListener('click', handleNowStartClick);
+    document.getElementById('btnNowEnd').addEventListener('click', handleNowEndClick);
     document.getElementById('btnSave').addEventListener('click', saveEvent);
     document.getElementById('btnClear').addEventListener('click', clearForm);
     document.getElementById('btnDelete').addEventListener('click', deleteEvent);
@@ -768,21 +768,35 @@
     return `${h}:${m}`;
   }
 
-  function setNowToInput(inputId) {
-    document.getElementById(inputId).value = getRoundedNowTime();
+  function addMinutesToTime(timeStr, addMins) {
+    if (!timeStr) return '23:59';
+    const [h, m] = timeStr.split(':').map(Number);
+    const totalMins = Math.min(23 * 60 + 59, h * 60 + m + addMins);
+    const outH = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const outM = String(totalMins % 60).padStart(2, '0');
+    return `${outH}:${outM}`;
+  }
+
+  function handleNowStartClick() {
+    document.getElementById('startTime').value = getRoundedNowTime();
+  }
+
+  function handleNowEndClick() {
+    const startInput = document.getElementById('startTime');
+    const endInput = document.getElementById('endTime');
+    const nowStr = getRoundedNowTime();
+
+    if (startInput.value && nowStr <= startInput.value) {
+      endInput.value = addMinutesToTime(startInput.value, 5);
+    } else {
+      endInput.value = nowStr;
+    }
   }
 
   function setDefaultTimes() {
-    const now = new Date();
-    const endH = String(now.getHours()).padStart(2, '0');
-    const endM = String(Math.floor(now.getMinutes() / 5) * 5).padStart(2, '0');
-
-    const startObj = new Date(now.getTime() - 60 * 60 * 1000);
-    const startH = String(startObj.getHours()).padStart(2, '0');
-    const startM = String(Math.floor(startObj.getMinutes() / 5) * 5).padStart(2, '0');
-
-    document.getElementById('startTime').value = `${startH}:${startM}`;
-    document.getElementById('endTime').value = `${endH}:${endM}`;
+    const nowStr = getRoundedNowTime();
+    document.getElementById('startTime').value = nowStr;
+    document.getElementById('endTime').value = addMinutesToTime(nowStr, 5);
   }
 
   async function fetchEvents() {
