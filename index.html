@@ -303,6 +303,19 @@
     flex-wrap: wrap;
   }
 
+  .time-now-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .btn-now-slot {
+    padding: 6px 10px;
+    min-height: 34px;
+    font-size: 0.8rem;
+    flex: 1;
+  }
+
   input[type="text"], input[type="time"], textarea, select {
     width: 100%;
     padding: 9px 10px;
@@ -535,7 +548,10 @@
             <input type="time" id="startTime" step="300">
             <span>〜</span>
             <input type="time" id="endTime" step="300">
-            <button type="button" class="btn btn-secondary" id="btnNowTime" style="padding: 8px 10px; flex: none; font-size: 0.8rem;">現在時刻</button>
+          </div>
+          <div class="time-now-actions">
+            <button type="button" class="btn btn-secondary btn-now-slot" id="btnNowStart">開始</button>
+            <button type="button" class="btn btn-secondary btn-now-slot" id="btnNowEnd">終了</button>
           </div>
         </div>
 
@@ -692,7 +708,8 @@
       showStatus('設定を保存しました。「Google連携」ボタンを押してログインしてください。', 'info');
     });
 
-    document.getElementById('btnNowTime').addEventListener('click', setDefaultTimes);
+    document.getElementById('btnNowStart').addEventListener('click', () => setNowToInput('startTime'));
+    document.getElementById('btnNowEnd').addEventListener('click', () => setNowToInput('endTime'));
     document.getElementById('btnSave').addEventListener('click', saveEvent);
     document.getElementById('btnClear').addEventListener('click', clearForm);
     document.getElementById('btnDelete').addEventListener('click', deleteEvent);
@@ -742,6 +759,17 @@
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     document.getElementById('datePicker').value = `${y}-${m}-${d}`;
+  }
+
+  function getRoundedNowTime() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(Math.floor(now.getMinutes() / 5) * 5).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
+  function setNowToInput(inputId) {
+    document.getElementById(inputId).value = getRoundedNowTime();
   }
 
   function setDefaultTimes() {
